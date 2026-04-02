@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Integrated Client-Side Cron</title>
+    <style>
+        body { font-family: system-ui, sans-serif; padding: 20px; background-color: #f4f4f9; color: #333; }
+        .metrics-container { display: flex; gap: 20px; margin-bottom: 20px; flex-wrap: wrap; }
+        .metric-card { background: #fff; border: 1px solid #ddd; padding: 20px; border-radius: 8px; flex: 1; min-width: 150px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .metric-card h3 { margin: 0 0 10px 0; font-size: 14px; text-transform: uppercase; color: #666; }
+        .metric-value { font-size: 28px; font-weight: bold; }
+        .success { color: #28a745; }
+        .error { color: #dc3545; }
+        .log-box { height: 400px; overflow-y: auto; background: #1e1e1e; color: #d4d4d4; padding: 15px; border-radius: 8px; font-family: monospace; font-size: 13px; }
+        .log-entry { padding: 4px 0; border-bottom: 1px solid #333; }
+        .log-success { color: #4CAF50; }
+        .log-error { color: #F44336; }
+        .log-time { color: #888; margin-right: 10px; }
+    </style>
+</head>
+<body>
+    <h2>Integrated Browser Cron Dashboard</h2>
+    <p>Target: <strong>https://project-cataract-net.onrender.com</strong></p>
+    <p><em>Warning: Do not close this tab. The script runs entirely in this browser window every 15 minutes.</em></p>
+
+    <div class="metrics-container">
+        <div class="metric-card">
+            <h3>Total Requests</h3>
+            <div class="metric-value" id="totalRequests">0</div>
+        </div>
+        <div class="metric-card">
+            <h3>Success (200 OK)</h3>
+            <div class="metric-value success" id="successfulRequests">0</div>
+        </div>
+        <div class="metric-card">
+            <h3>Failed</h3>
+            <div class="metric-value error" id="failedRequests">0</div>
+        </div>
+    </div>
+
+    <h3>Live Execution Logs</h3>
+    <div class="log-box" id="logBox"></div>
+
+    <script>
+        let metrics = { total: 0, success: 0, failed: 0 };
+        const url = 'https://project-cataract-net.onrender.com';
+        const intervalMs = 15 * 60 * 1000; // 15 minutes mapped to milliseconds
+
+        function updateMetricsUI() {
+            document.getElementById('totalRequests').textContent = metrics.total;
+            document.getElementById('successfulRequests').textContent = metrics.success;
+            document.getElementById('failedRequests').textContent = metrics.failed;
+        }
+
+        function appendLog(message, type) {
+            const logBox = document.getElementById('logBox');
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            
+            const timeSpan = document.createElement('span');
+            timeSpan.className = 'log-time';
+            timeSpan.textContent = `[${new Date().toLocaleTimeString()}]`;
+            
+            const msgSpan = document.createElement('span');
+            msgSpan.className = type === 'success' ? 'log-success' : (type === 'error' ? 'log-error' : '');
+            msgSpan.textContent = message;
+
+            entry.appendChild(timeSpan);
+            entry.appendChild(msgSpan);
+            
+            // Adds the newest log to the top
+            logBox.prepend(entry);
+        }
+
+        async function executeCronTask() {
+            metrics.total++;
+            appendLog(`Executing fetch request to ${url}...`, 'normal');
+            
+            try {
+                const response = await fetch(url);
+                if (response.ok) {
+                    metrics.success++;
+                    appendLog(`Success: HTTP ${response.status} ${response.statusText}`, 'success');
+                } else {
+                    metrics.failed++;
+                    appendLog(`Failed: HTTP ${response.status} ${response.statusText}`, 'error');
+                }
+            } catch (error) {
+                metrics.failed++;
+                appendLog(`Network or CORS Error: ${error.message}`, 'error');
+            }
+            updateMetricsUI();
+        }
+
+        // 1. Run the initial request as soon as the page loads
+        executeCronTask();
+        
+        // 2. Schedule all future requests
+        setInterval(executeCronTask, intervalMs);
+        
+        appendLog(`Background timer initialized. Next execution in 15 minutes.`, 'normal');
+    </script>
+</body>
+</html>
